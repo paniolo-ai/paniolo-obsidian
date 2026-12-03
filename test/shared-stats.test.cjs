@@ -5,7 +5,6 @@ const loadTs = require("./load-ts.cjs");
 const response = {
 	schemaVersion: 1,
 	domains: {
-		stale: { availability: "outdated", reason: "source-generation-changed", data: { actionable: 2 } },
 		wiki: { availability: "never-run", reason: "no-check-recorded" },
 		"qmd.inventory": { availability: "available", reason: "current", data: {
 			surfaces: { wiki: 3, docs: 4, codeComments: 5 }, vectorReady: 8, vectorEligible: 12,
@@ -25,7 +24,7 @@ test("shared stats parser rejects unknown contract versions and keeps domain sta
 	const api = loadTs("shared-stats.ts", { "./paniolo": { runPaniolo: async () => ({}) } });
 	assert.equal(api.parseStats(JSON.stringify({ ...response, schemaVersion: 2 })), null);
 	const parsed = api.parseStats(JSON.stringify(response));
-	assert.equal(parsed.domains.stale.availability, "outdated");
+	assert.equal(parsed.domains.wiki.availability, "never-run");
 	assert.equal(parsed.domains["qmd.retrieval"].reason, "telemetry-disabled");
 });
 
@@ -52,4 +51,6 @@ test("reader requests only selected cached fields for both scopes", async () => 
 	assert.deepEqual(calls.map((call) => call.args[call.args.indexOf("--scope") + 1]).sort(), ["repo", "workspace"]);
 	assert.ok(calls.every((call) => call.timeout === 5000));
 	assert.ok(calls.every((call) => call.args.includes("--fields")));
+	const fields = calls.flatMap((call) => call.args[call.args.indexOf("--fields") + 1].split(","));
+	assert.equal(fields.includes("stale"), false, "the retired staleness register field is not requested");
 });

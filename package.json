@@ -1,7 +1,7 @@
 {
 	"name": "paniolo-obsidian",
-	"version": "0.1.0",
-	"description": "Obsidian plugin — a thin shell over the paniolo CLI (lint, staleness, qmd).",
+	"version": "0.2.0",
+	"description": "Obsidian plugin — a thin shell over the paniolo CLI (lint, qmd).",
 	"main": "main.js",
 	"packageManager": "pnpm@12.8.1",
 	"scripts": {

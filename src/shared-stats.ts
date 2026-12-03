@@ -1,7 +1,7 @@
 import { runPaniolo } from "./paniolo";
 
-const WORKSPACE_FIELDS = "stale,qmd.inventory,qmd.maintenance,qmd.health,qmd.retrieval,git.workingTree,storage,operations";
-const REPO_FIELDS = "stale,scan,wiki,git.workingTree,storage";
+const WORKSPACE_FIELDS = "qmd.inventory,qmd.maintenance,qmd.health,qmd.retrieval,git.workingTree,storage,operations";
+const REPO_FIELDS = "scan,wiki,git.workingTree,storage";
 const READ_TIMEOUT_MS = 5_000;
 
 export type StatsDomain = {
@@ -81,7 +81,6 @@ function status(name: string, value: StatsDomain | null, detail: string): StatsR
 /** Format producer states without converting missing, failed, or expired values to zero. */
 export function sharedStatsRows(stats: SharedStats | null): StatsRow[] {
 	if (!stats) return [{ name: "Shared stats", value: "unavailable" }];
-	const stale = reading(stats, "repo", "stale");
 	const wiki = reading(stats, "repo", "wiki");
 	const inventory = reading(stats, "workspace", "qmd.inventory");
 	const maintenance = reading(stats, "workspace", "qmd.maintenance");
@@ -90,7 +89,6 @@ export function sharedStatsRows(stats: SharedStats | null): StatsRow[] {
 	const git = reading(stats, "repo", "git.workingTree");
 	const storage = reading(stats, "repo", "storage");
 	const operations = reading(stats, "workspace", "operations");
-	const staleData = record(stale?.data);
 	const wikiData = record(wiki?.data);
 	const inventoryData = record(inventory?.data);
 	const surfaces = record(inventoryData?.surfaces);
@@ -113,7 +111,6 @@ export function sharedStatsRows(stats: SharedStats | null): StatsRow[] {
 	});
 	const operationsData = record(operations?.data);
 	return [
-		status("Staleness", stale, `actionable ${count(staleData?.actionable)}`),
 		status("Wiki", wiki, `${count(wikiData?.errors)} errors · ${count(wikiData?.warnings)} warnings`),
 		status("Indexed sources", inventory, `${count(surfaces?.wiki)} wiki · ${count(surfaces?.docs)} docs · ${count(surfaces?.codeComments)} comments`),
 		status("Index activity", maintenance, String(maintenanceData?.phase ?? "unknown")),

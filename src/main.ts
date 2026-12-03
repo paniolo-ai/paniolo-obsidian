@@ -26,13 +26,6 @@ import {
 import { ActionBar } from "./action-bar";
 import { StatsModal, type StatsSnapshot } from "./stats-modal";
 import { readSharedStats, sharedStatsRows, statusBarText, type SharedStats, type StatsRow } from "./shared-stats";
-import { StalenessIndicator } from "./staleness-indicator";
-import { StalenessCountIndicator } from "./staleness-count-indicator";
-import { PageStaleness } from "./page-staleness";
-import { parsePageReviewTracking } from "./page-staleness-completion";
-import { registerNonGitPage } from "./non-git-vault";
-import { NonGitPageStalenessModal } from "./non-git-page-modal";
-import { parseStoredVaultReviewPlan } from "./non-git-review";
 import { showPageReferences } from "./page-references";
 import { showPageSources } from "./page-sources";
 import { searchRelatedPages } from "./related-pages";
@@ -67,39 +60,6 @@ export default class PanioloPlugin extends Plugin {
 	private sharedStatsError: string | null = null;
 	private sharedStatsPolling = false;
 	private actionBar = new ActionBar(this);
-	private stalenessIndicator = new StalenessIndicator(
-		this,
-		() => this.settings.binaryPath,
-		() => {
-			this.statsModal?.render();
-			this.applyStored();
-		},
-	);
-	private stalenessCountIndicator = new StalenessCountIndicator(
-		this,
-		() => this.settings.binaryPath,
-		() => this.statsModal?.render(),
-	);
-	private pageStaleness = new PageStaleness(
-		this,
-		() => this.settings.binaryPath,
-		(target) => this.settings.pageRuns[target] ?? null,
-		async (target, id) => {
-			this.settings.pageRuns[target] = id;
-			await this.saveSettings();
-		},
-		(key) => this.settings.pageReviews[key] ?? null,
-		async (key, id) => {
-			this.settings.pageReviews[key] = id;
-			await this.saveSettings();
-		},
-		(target) => this.settings.pageReviewTracking[target] ?? null,
-		async (target, tracking) => {
-			this.settings.pageReviewTracking[target] = tracking;
-			await this.saveSettings();
-		},
-		() => this.statsModal?.render(),
-	);
 	private findingsByPath = new Map<string, Finding[]>();
 	private lintTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	private lintRevisions = new Map<string, number>();
@@ -128,7 +88,6 @@ export default class PanioloPlugin extends Plugin {
 					this.app,
 					() => this.statsSnapshot(),
 					() => this.lintActiveFile(),
-					() => this.openPageStaleness(),
 					() => this.refreshStats(),
 					() => { this.statsModal = null; },
 				);
@@ -169,32 +128,6 @@ export default class PanioloPlugin extends Plugin {
 			id: "wiki-related-pages",
 			name: "Add or update related pages",
 			callback: () => new Notice("Coming soon…"),
-		});
-
-		this.addCommand({
-			id: "fix-page-staleness",
-			name: "Review page staleness",
-			callback: () => this.openPageStaleness(),
-		});
-
-		this.addCommand({
-			id: "register-nongit-staleness-page",
-			name: "Register current non-Git page for staleness",
-			callback: () => {
-				const file = this.app.workspace.getActiveFile();
-				const adapter = this.app.vault.adapter;
-				if (!(file instanceof TFile) || file.extension !== "md" || !(adapter instanceof FileSystemAdapter)) {
-					new Notice("paniolo: select a local Markdown page");
-					return;
-				}
-				new ConfirmModal(
-					this.app,
-					"Register non-Git staleness page",
-					`Register this vault and ${file.path} for single-device staleness writes? This adds a vault manifest and a page ID to the saved note. Keep other synced copies inactive during initial registration.`,
-					"Register",
-					() => { void this.registerNonGitStalenessPage(file, adapter.getBasePath()); },
-				).open();
-			},
 		});
 
 		this.addCommand({
@@ -252,9 +185,6 @@ export default class PanioloPlugin extends Plugin {
 				this.scheduleLint(file);
 			}),
 		);
-		this.stalenessIndicator.register();
-		this.stalenessCountIndicator.register();
-		this.pageStaleness.register();
 		this.actionBar.register();
 	}
 
@@ -264,9 +194,6 @@ export default class PanioloPlugin extends Plugin {
 		this.lintRevisions.clear();
 		this.lintingRevisions.clear();
 		this.findingsByPath.clear();
-		this.stalenessIndicator.dispose();
-		this.stalenessCountIndicator.dispose();
-		this.pageStaleness.dispose();
 		this.statsModal?.close();
 		this.statsStatusBar = null;
 		this.actionBar.removeAll();
@@ -306,83 +233,13 @@ export default class PanioloPlugin extends Plugin {
 		}
 	}
 
-	/** Route registered non-Git pages to their local writer ledger. */
-	private openPageStaleness(): void {
-		const file = this.app.workspace.getActiveFile();
-		const adapter = this.app.vault.adapter;
-		if (!(file instanceof TFile) || file.extension !== "md" || !(adapter instanceof FileSystemAdapter)) {
-			this.pageStaleness.openActivePage();
-			return;
-		}
-		const vaultRoot = adapter.getBasePath();
-		const absPath = join(vaultRoot, file.path);
-		const configRoot = findConfigRoot(dirname(absPath));
-		const wiki = configRoot ? wikiForAbsPath(configRoot, absPath, loadWikis(configRoot)) : null;
-		if (!wiki && existsSync(join(vaultRoot, ".paniolo", "stale-vault.json"))) {
-			new NonGitPageStalenessModal(
-				this.app, vaultRoot, file.path, this.settings.binaryPath,
-				(key) => this.settings.vaultReviews[key] ?? null,
-				async (key, plan) => {
-					this.settings.vaultReviews[key] = plan;
-					await this.saveSettings();
-				},
-				() => { void this.stalenessCountIndicator.refresh(); },
-			).open();
-			return;
-		}
-		this.pageStaleness.openActivePage();
-	}
-
-	/** Register only the selected saved page after an explicit confirmation. */
-	private async registerNonGitStalenessPage(file: TFile, vaultRoot: string): Promise<void> {
-		try {
-			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-			if (!view || view.file?.path !== file.path || view.editor.getValue() !== await this.app.vault.read(file)) {
-				throw new Error("save the selected editor page before registration");
-			}
-			const identity = await registerNonGitPage(vaultRoot, file.path, this.settings.binaryPath);
-			new Notice(`paniolo: page ${identity.pageId} registered on this device; reopen it to load the new frontmatter`);
-		} catch (error: unknown) {
-			new Notice(`paniolo: registration refused: ${String(error)}`);
-		}
-	}
-
+	/** Keep only settings this plugin still reads; staleness-register entries are dropped on the next save. */
 	async loadSettings(): Promise<void> {
 		const saved: unknown = await this.loadData();
 		const record = typeof saved === "object" && saved !== null && !Array.isArray(saved)
 			? saved as Record<string, unknown> : {};
-		const pageRuns: Record<string, string> = {};
-		if (typeof record.pageRuns === "object" && record.pageRuns !== null && !Array.isArray(record.pageRuns)) {
-			for (const [target, id] of Object.entries(record.pageRuns)) {
-				if (typeof id === "string" && id) pageRuns[target] = id;
-			}
-		}
-		const pageReviews: Record<string, string> = {};
-		if (typeof record.pageReviews === "object" && record.pageReviews !== null && !Array.isArray(record.pageReviews)) {
-			for (const [key, id] of Object.entries(record.pageReviews)) {
-				if (typeof id === "string" && /^PR-[0-9a-f]{64}$/i.test(id)) pageReviews[key] = id;
-			}
-		}
-		const pageReviewTracking: PanioloSettings["pageReviewTracking"] = {};
-		if (typeof record.pageReviewTracking === "object" && record.pageReviewTracking !== null && !Array.isArray(record.pageReviewTracking)) {
-			for (const [target, raw] of Object.entries(record.pageReviewTracking)) {
-				const tracking = parsePageReviewTracking(raw);
-				if (tracking && target.includes(":")) pageReviewTracking[target] = tracking;
-			}
-		}
-		const vaultReviews: PanioloSettings["vaultReviews"] = {};
-		if (typeof record.vaultReviews === "object" && record.vaultReviews !== null && !Array.isArray(record.vaultReviews)) {
-			for (const [key, raw] of Object.entries(record.vaultReviews)) {
-				const plan = parseStoredVaultReviewPlan(raw);
-				if (plan && key === `${plan.vaultId}:${plan.pageId}`) vaultReviews[key] = plan;
-			}
-		}
 		this.settings = {
 			binaryPath: typeof record.binaryPath === "string" ? record.binaryPath : DEFAULT_SETTINGS.binaryPath,
-			pageRuns,
-			pageReviews,
-			pageReviewTracking,
-			vaultReviews,
 		};
 	}
 
@@ -400,7 +257,6 @@ export default class PanioloPlugin extends Plugin {
 		const file = this.app.workspace.getActiveFile();
 		const path = file instanceof TFile && file.extension === "md" ? file.path : null;
 		const findings = path === null ? null : this.findingsByPath.get(path);
-		const openEntries = path === null ? null : this.stalenessCountIndicator.displayForPath(path);
 		const linting = path !== null && this.lintingRevisions.has(path);
 		const activity = linting ? "linting…" : this.activityStatus === "linting…" ? "ready" : this.activityStatus;
 		const errors = findings?.filter((finding) => finding.severity === "error").length ?? 0;
@@ -413,24 +269,15 @@ export default class PanioloPlugin extends Plugin {
 			activity,
 			activityTone: linting || activity.endsWith("…") ? "busy" : activity === "error" ? "error" : "normal",
 			lint: findings === undefined || findings === null ? "Not checked" : findings.length === 0 ? "No findings" : `${errors} errors · ${warnings} warnings`,
-			watchedChanges: path === null ? "No Markdown page" : this.stalenessIndicator.displayForPath(path)?.text ?? "Checking…",
-			openEntries: path === null ? "No Markdown page" : openEntries?.text ?? "Checking…",
-			pageReport: path === null ? "No Markdown page" : this.pageStaleness.displayStatus(),
 			sharedStats,
 			canCheckLint: path !== null && !linting,
 			linting,
-			canReviewStaleness: path !== null && openEntries?.count !== null && openEntries?.count !== undefined && openEntries.count > 0,
 		};
 	}
 
-	/** Re-read status sources without launching lint or a paid page report. */
+	/** Re-read status sources without launching lint. */
 	private async refreshStats(): Promise<void> {
-		await Promise.all([
-			this.pollSharedStats(),
-			this.stalenessIndicator.refreshActiveFile(true),
-			this.stalenessCountIndicator.refresh(),
-			this.pageStaleness.refreshActiveRun(true),
-		]);
+		await this.pollSharedStats();
 	}
 
 	/** Poll the local read-only projection without starting lint or a producer. */
@@ -560,10 +407,7 @@ export default class PanioloPlugin extends Plugin {
 		const view = this.cmView();
 		if (!file || !view) return;
 		const findings = this.findingsByPath.get(file.path) ?? [];
-		const diagnostics = [
-			...findingsToDiagnostics(view.state.doc, findings),
-			...this.stalenessIndicator.diagnosticsFor(file.path, view.state.doc),
-		];
+		const diagnostics = findingsToDiagnostics(view.state.doc, findings);
 		view.dispatch(setDiagnostics(view.state, diagnostics));
 		const errs = findings.filter((f) => f.severity === "error").length;
 		const warns = findings.filter((f) => f.severity === "warn").length;
