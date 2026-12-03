@@ -6,7 +6,6 @@ import {
 	runPaniolo,
 } from "./paniolo";
 import { loadWikis, wikiForAbsPath } from "./new-page";
-import { countFromQmdHit, countLabel, type StalenessCount } from "./staleness-count";
 
 type RelatedPagesRequest = {
 	app: App;
@@ -20,7 +19,6 @@ type RelatedPagesRequest = {
 type QmdHit = {
 	file: string;
 	title: string;
-	staleness: StalenessCount;
 };
 
 /** Use the opening prose as context without sending an entire long note to qmd. */
@@ -53,7 +51,7 @@ export function parseHits(stdout: string): QmdHit[] {
 		if (typeof item !== "object" || item === null) continue;
 		if (!("file" in item) || typeof item.file !== "string") continue;
 		if (!("title" in item) || typeof item.title !== "string") continue;
-		hits.push({ file: item.file, title: item.title, staleness: countFromQmdHit(item) });
+		hits.push({ file: item.file, title: item.title });
 	}
 	return hits;
 }
@@ -137,7 +135,7 @@ export async function searchRelatedPages({
 			if (!wiki) continue;
 			seen.add(vaultPath);
 			menu.addItem((item) =>
-				item.setTitle(`${hit.title || target.basename} · ${wiki.name} · ${countLabel(hit.staleness)}`).onClick(() => {
+				item.setTitle(`${hit.title || target.basename} · ${wiki.name}`).onClick(() => {
 					void app.workspace.getLeaf(false).openFile(target);
 				}),
 			);

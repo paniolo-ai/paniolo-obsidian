@@ -6,13 +6,9 @@ export type StatsSnapshot = {
 	activity: string;
 	activityTone: "normal" | "busy" | "error";
 	lint: string;
-	watchedChanges: string;
-	openEntries: string;
-	pageReport: string;
 	sharedStats?: StatsRow[];
 	canCheckLint: boolean;
 	linting: boolean;
-	canReviewStaleness: boolean;
 };
 
 /** Keep the editor footer compact while retaining the current page's readings. */
@@ -21,7 +17,6 @@ export class StatsModal extends Modal {
 		app: App,
 		private getSnapshot: () => StatsSnapshot,
 		private onCheckLint: () => Promise<void>,
-		private onReviewStaleness: () => void,
 		private onRefresh: () => Promise<void>,
 		private onClosed: () => void,
 	) {
@@ -54,26 +49,12 @@ export class StatsModal extends Modal {
 				.setButtonText(snapshot.linting ? "Linting…" : "Check lint")
 				.setDisabled(!snapshot.canCheckLint)
 				.onClick(() => { void this.onCheckLint(); }));
-		new Setting(this.contentEl).setName("Watched changes").setDesc(snapshot.watchedChanges);
-		new Setting(this.contentEl).setName("Open staleness entries").setDesc(snapshot.openEntries);
-		new Setting(this.contentEl).setName("Page report").setDesc(snapshot.pageReport);
 		for (const row of snapshot.sharedStats ?? []) {
 			new Setting(this.contentEl).setName(row.name).setDesc(row.value);
 		}
-		if (snapshot.canReviewStaleness) {
-			new Setting(this.contentEl)
-				.setName("Review staleness")
-				.setDesc("Inspect open entries and continue the page's repair flow.")
-				.addButton((button) => button
-					.setButtonText("Review & repair…")
-					.onClick(() => {
-						this.close();
-						this.onReviewStaleness();
-					}));
-		}
 		new Setting(this.contentEl)
 			.setName("Refresh stats")
-			.setDesc("Recheck watched changes, open entries, and page report status.")
+			.setDesc("Recheck the shared workspace and repository stats.")
 			.addButton((button) => button
 				.setButtonText("Refresh")
 				.onClick(() => { void this.onRefresh(); }));

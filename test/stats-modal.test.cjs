@@ -33,22 +33,22 @@ class Setting {
 	}
 }
 
-test("stats modal offers lint and refresh, and shows repair only for open entries", async () => {
+test("stats modal offers lint and refresh and no staleness rows", async () => {
 	const actions = [];
 	const snapshot = {
 		page: "wiki/page.md", activity: "ready", activityTone: "normal", lint: "No findings",
-		watchedChanges: "No watched changes", openEntries: "0 open entries",
-		pageReport: "No report for this edit", canCheckLint: true, linting: false, canReviewStaleness: false,
+		canCheckLint: true, linting: false,
 		sharedStats: [{ name: "Index activity", value: "available (cached-observation) · embedding" }],
 	};
 	const { StatsModal } = loadTs("stats-modal.ts", { obsidian: { Modal, Setting } });
 	const modal = new StatsModal({}, () => snapshot,
 		async () => { actions.push("lint"); },
-		() => { actions.push("review"); },
 		async () => { actions.push("refresh"); },
 		() => { actions.push("closed"); });
 	modal.open();
-	assert.equal(Setting.items.some((item) => item.name === "Review staleness"), false);
+	for (const name of ["Review staleness", "Watched changes", "Open staleness entries", "Page report"]) {
+		assert.equal(Setting.items.some((item) => item.name === name), false, name);
+	}
 	const lint = Setting.items.find((item) => item.name === "Lint");
 	assert.equal(lint.description, "No findings");
 	assert.equal(lint.button.text, "Check lint");
@@ -59,22 +59,15 @@ test("stats modal offers lint and refresh, and shows repair only for open entrie
 	Setting.items.find((item) => item.name === "Refresh stats").button.click();
 	await Promise.resolve();
 	assert.deepEqual(actions, ["lint", "refresh"]);
-
-	snapshot.openEntries = "2 open entries";
-	snapshot.canReviewStaleness = true;
-	modal.render();
-	Setting.items.find((item) => item.name === "Review staleness").button.click();
-	assert.deepEqual(actions, ["lint", "refresh", "closed", "review"]);
 });
 
 test("lint progress disables the inline button and highlights activity until completion", () => {
 	const snapshot = {
 		page: "wiki/page.md", activity: "linting…", activityTone: "busy", lint: "No findings",
-		watchedChanges: "No watched changes", openEntries: "0 open entries",
-		pageReport: "No report for this edit", canCheckLint: false, linting: true, canReviewStaleness: false,
+		canCheckLint: false, linting: true,
 	};
 	const { StatsModal } = loadTs("stats-modal.ts", { obsidian: { Modal, Setting } });
-	const modal = new StatsModal({}, () => snapshot, async () => {}, () => {}, async () => {}, () => {});
+	const modal = new StatsModal({}, () => snapshot, async () => {}, async () => {}, () => {});
 	modal.open();
 	assert.equal(Setting.items.find((item) => item.name === "Lint").button.disabled, true);
 	assert.equal(Setting.items.find((item) => item.name === "Lint").button.text, "Linting…");

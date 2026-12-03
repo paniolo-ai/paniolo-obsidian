@@ -19,7 +19,6 @@ const MENU_SECTIONS: MenuItem[][] = [
 			commandId: "wiki-fix",
 			wikiOnly: true,
 		},
-		{ label: "review page staleness…", commandId: "fix-page-staleness", wikiOnly: true },
 	],
 	[
 		{ label: "search pages…", commandId: "search-pages" },
@@ -66,7 +65,7 @@ interface CommandApi {
  * Per-note footer appended below the editor in each MarkdownView: a single
  * "Paniolo ▸" button whose dropdown Menu dispatches onto registered command
  * ids — the same commands the palette exposes — so this file carries no
- * feature logic. As cards land (related pages, suggest-links, staleness),
+ * feature logic. As cards land (related pages, suggest-links),
  * entries join MENU_SECTIONS.
  */
 export class ActionBar {

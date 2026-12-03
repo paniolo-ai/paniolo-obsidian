@@ -35,41 +35,6 @@
 	color: var(--text-error);
 }
 
-.paniolo-count-badge {
-	margin-left: 8px;
-	padding: 1px 5px;
-	border-radius: 4px;
-	background: var(--background-modifier-hover);
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-}
-
-.paniolo-count-snapshot {
-	color: var(--text-warning);
-}
-
-.paniolo-page-entries {
-	max-height: 50vh;
-	overflow-y: auto;
-}
-
-.paniolo-page-entries .setting-item-name,
-.paniolo-page-entries .setting-item-description {
-	overflow-wrap: anywhere;
-}
-
-.nav-file-title.paniolo-staleness-signals .nav-file-title-content {
-	color: var(--text-warning);
-}
-
-.nav-file-title.paniolo-staleness-clean .nav-file-title-content {
-	color: var(--text-success);
-}
-
-.nav-file-title.paniolo-staleness-unwatched .nav-file-title-content {
-	color: var(--text-muted);
-}
-
 .paniolo-confirm-body {
 	white-space: pre-wrap;
 	font-size: var(--font-ui-small);

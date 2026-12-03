@@ -61,7 +61,6 @@ test("settings clears the pasted token before the CLI call and never saves it", 
 	let passed = "";
 	const { PanioloSettingTab } = loadTs("settings.ts", {
 		obsidian: { FileSystemAdapter, PluginSettingTab, Setting },
-		"./non-git-vault": { readVaultWriterState: async () => "unregistered" },
 		"./license": {
 			readLicenseStatus: async () => ({ state: "none" }),
 			licenseDescription: () => "Free features remain available.",

@@ -1,7 +1,7 @@
 # paniolo-obsidian
 
 An Obsidian plugin that is a **thin shell over the `paniolo` CLI** — it brings
-paniolo's lint, staleness, and workspace-search surfaces into the reader where
+paniolo's lint and workspace-search surfaces into the reader where
 the human actually is. Every feature is `execFile → paniolo → render`; no
 business logic lives in the plugin.
 
@@ -21,40 +21,15 @@ Desktop only (`isDesktopOnly: true`) — it shells out to the `paniolo` binary.
   immediate check.
 - **Paniolo ▸ action bar** — a per-note footer button that opens a menu over
   the same commands the palette exposes. Its **View stats** item opens the
-  current page's lint, watched-change, open-entry, and report readings in a
-  modal. From there, **Check lint** runs the page checks, **Review & repair**
-  opens the existing review flow when entries are open, and **Refresh** re-reads
-  the status sources. The lint button is disabled while its check runs, and
+  current page's lint reading and the shared workspace stats in a modal. From
+  there, **Check lint** runs the page checks and **Refresh** re-reads the
+  stats. The lint button is disabled while its check runs, and
   Activity highlights work in progress or an error. Wiki entries only appear
   when the open file is under a `wiki/` root, so ordinary notes never see them.
-- **Open staleness count** — shows the current wiki page’s unresolved ledger
-  count in **View stats**, alongside watched changes. Search, related, and
-  selection results use the count already returned by qmd. A snapshot count
-  is marked as such; an unavailable count never appears as zero.
 - **Search for related pages** — uses the open note's title and opening text
   to query qmd, then opens one of the top ranked wiki pages in the vault.
 - **Add or update related pages** — a menu placeholder that shows
   **Coming soon…**; it does not edit the page yet.
-- **Review page staleness** — opens the selected page’s complete list of open
-  ledger entries, with IDs, states, anchors, evidence, and heading jumps.
-  The optional **Run page report** button submits a detached, exact-page
-  report from the current editor bytes and resumes its saved run ID after reload.
-  A completed report can preview independently reviewed patches for that exact
-  editor snapshot. Accepting one patch makes a single undoable editor edit,
-  creates a topic branch when the vault is on the default branch, runs focused
-  scan and wiki checks after Obsidian saves, records its touched-file event,
-  then commits only that page and opens or updates its PR. Existing page changes
-  block this route. **Inspect current PR** displays its exact head, all open
-  entry IDs, and the configured role-invocation ceiling. **Start review** is a
-  separate action that submits a detached independent review. The saved review
-  ID and PR identity survive reload; a changed head or entry revision requires a
-  new plan. The page panel refreshes read-only completion state while open:
-  awaiting merge, retained entries, pending verification, or zero open entries
-  from the current writer. A published snapshot cannot establish closure.
-  The edit and PR do not close a ledger entry; merge and writer-owned
-  verification do. Snapshot, patch, and review actions require a CLI release
-  that includes the page-run snapshot, reviewed-patch, and bounded PR review
-  commands.
 - **Search pages** — searches configured wiki pages by keyword or hybrid qmd
   ranking. Results show an excerpt and can be opened or linked into the active
   note.

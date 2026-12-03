@@ -3,16 +3,12 @@ const path = require("node:path");
 const test = require("node:test");
 const loadTs = require("./load-ts.cjs");
 
-const counts = loadTs("staleness-count.ts");
 const root = path.resolve("test-vault");
 const wiki = { name: "wiki", repoPath: "repo", wikiRoot: "repo/wiki" };
 const rows = Array.from({ length: 10 }, (_, index) => ({
 	file: path.join(root, "repo", "wiki", `page-${index}.md`),
 	title: `Page ${index}`,
 	snippet: "Excerpt",
-	unresolvedStalenessCount: index,
-	stalenessSource: index === 3 ? "snapshot" : "active-writer",
-	stalenessGeneration: 12,
 }));
 
 class TFile {
@@ -61,13 +57,12 @@ const app = {
 };
 const newPage = { loadWikis: () => [wiki], wikiForAbsPath: () => wiki };
 
-test("ten search rows use one qmd response and preserve distinct count badges", async () => {
+test("ten search rows use one qmd response and carry no count badges", async () => {
 	let calls = 0;
 	Setting.rows = [];
 	const search = loadTs("search-pages.ts", {
 		obsidian: { Modal, Setting, TFile, Notice },
 		"./new-page": newPage,
-		"./staleness-count": counts,
 		"./paniolo": { runPaniolo: async () => { calls++; return { code: 0, stdout: JSON.stringify({ results: rows }) }; } },
 	});
 	const modal = new search.SearchPagesModal({ app, configRoot: root, vaultRoot: root, binary: "paniolo", sourceView: null });
@@ -76,12 +71,11 @@ test("ten search rows use one qmd response and preserve distinct count badges", 
 	await modal.search();
 	assert.equal(calls, 1);
 	assert.equal(Setting.rows.length, 10);
-	assert.match(Setting.rows[0].badge.text, /^0 open entries$/);
-	assert.match(Setting.rows[3].badge.text, /3 open entries \(snapshot\)/);
-	assert.match(Setting.rows[9].badge.text, /^9 open entries$/);
+	assert.equal(Setting.rows[3].name, "Page 3 · wiki");
+	assert.equal(Setting.rows.some((row) => row.badge), false);
 });
 
-test("five related and selection results carry counts from their one qmd call", async () => {
+test("five related and selection results come from one qmd call", async () => {
 	let calls = 0;
 	Menu.titles = [];
 	const previousWindow = global.window;
@@ -90,14 +84,12 @@ test("five related and selection results carry counts from their one qmd call", 
 		const related = loadTs("related-pages.ts", {
 			obsidian: { Menu, Notice, TFile, MarkdownView: class {} },
 			"./new-page": newPage,
-			"./staleness-count": counts,
 			"./paniolo": { runPaniolo: async () => { calls++; return { code: 0, stdout: JSON.stringify({ results: rows }) }; } },
 		});
 		await related.searchRelatedPages({ app, file: new TFile("repo/wiki/current.md"), configRoot: root, vaultRoot: root, binary: "paniolo", selectedText: "selected text" });
 		assert.equal(calls, 1);
 		assert.equal(Menu.titles.length, 5);
-		assert.match(Menu.titles[0], /0 open entries/);
-		assert.match(Menu.titles[3], /3 open entries \(snapshot\)/);
+		assert.equal(Menu.titles[3], "Page 3 · wiki");
 	} finally {
 		global.window = previousWindow;
 	}
