@@ -1,4 +1,5 @@
 overrides:
   "@codemirror/state": 6.5.0
+  moment: 2.31.0
 allowBuilds:
   esbuild: true
